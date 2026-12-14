@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kirana POS - Billing System</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@1.1.1/minify/zxing.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@400;600;800&display=swap');
+* { box-sizing: border-box; }
+body { font-family: 'Inter', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+.dark ::-webkit-scrollbar-thumb { background: #475569; }
+
+.slide-up { animation: slideUp 0.3s ease-out; }
+@keyframes slideUp { from { opacity:0; transform: translateY(10px);} to { opacity:1; transform: translateY(0);} }
+
+.card { transition: transform 0.2s, box-shadow 0.2s; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+
+.btn-touch { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+.bottom-nav { transition: transform 0.3s; }
+.bottom-nav.hidden { transform: translateY(100%); }
+
+/* QR / Scanner */
+.scanner-overlay { position: relative; border-radius: 1rem; overflow: hidden; }
+.scanner-frame { position: absolute; inset: 1rem; border: 2px dashed rgba(255,255,255,0.4); border-radius: 0.75rem; pointer-events: none; }
+
+/* Pill chips */
+.chip { transition: all 0.2s; cursor: pointer; }
+.chip.active { transform: scale(1.05); }
+
+.receipt-paper { font-family: 'Courier New', monospace; background: #fff; color: #111; padding: 1.5rem; border-radius: 0.5rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+
+/* Theme presets applied via data-theme */
+[data-theme="emerald"] { --p-50:#ecfdf5; --p-100:#d1fae5; --p-500:#10b981; --p-600:#059669; --p-700:#047857; }
+[data-theme="indigo"] { --p-50:#eef2ff; --p-100:#e0e7ff; --p-500:#6366f1; --p-600:#4f46e5; --p-700:#4338ca; }
+[data-theme="rose"] { --p-50:#fff1f2; --p-100:#ffe4e6; --p-500:#f43f5e; --p-600:#e11d48; --p-700:#be123c; }
+[data-theme="amber"] { --p-50:#fffbeb; --p-100:#fef3c7; --p-500:#f59e0b; --p-600:#d97706; --p-700:#b45309; }
+[data-theme="slate"] { --p-50:#f8fafc; --p-100:#f1f5f9; --p-500:#64748b; --p-600:#475569; --p-700:#334155; }
+
+.text-p-500 { color: var(--p-500); }
+.bg-p-500 { background-color: var(--p-500); }
+.border-p-500 { border-color: var(--p-500); }
+.text-p-600 { color: var(--p-600); }
+.bg-p-600 { background-color: var(--p-600); }
+.bg-p-50 { background-color: var(--p-50); }
+.bg-p-100 { background-color: var(--p-100); }
+.hover\:bg-p-600:hover { background-color: var(--p-600); }
+.focus\:ring-p-500:focus { --tw-ring-color: var(--p-500); }
+.dark\:bg-p-900 { background-color: var(--p-900, #064e3b); }
+.dark\:text-p-400 { color: var(--p-400, #34d399); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+</style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen">
+
+<!-- Top bar -->
+<header class="fixed inset-x-0 top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur border-b border-gray-200 dark:border-gray-700">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-bold text-white text-lg">K</div>
+<span class="font-bold text-xl tracking-tight">Kirana POS</span>
+</div>
+<div class="flex items-center gap-3">
+<button class="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300" onclick="scanBarcode()">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+</button>
+<button class="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300" onclick="newBill()">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+</button>
+</div>
+</div>
+</header>
+
+<main class="pt-20 pb-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto space-y-8">
+<section id="sec-billing" class="space-y-6">
+<div class="flex items-center justify-between">
+<div>
+<h2 class="text-2xl font-bold tracking-tight">Billing</h2>
+<p class="text-gray-500 dark:text-gray-400">Scan or search products to add to bill</p>
+</div>
+<div class="flex gap-2">
+<button class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-medium shadow-md flex items-center gap-2" onclick="scanBarcode()">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+<span>Scan</span>
+</button>
+<button class="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 font-medium" onclick="openManualBarcode()">
+<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.414l8.586-8.586z"/></svg>
+Manual
+</button>
+</div>
+</div>
+
+<!-- Stats cards -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<div class="card p-5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+<p class="text-sm text-gray-500 dark:text-gray-400 font-medium uppercase tracking-wider">Today's Total</p>
+<div class="text-3xl font-bold mt-1" id="cartTotalBig">₹0.00</div>
+</div>
+<div class="card p-5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+<p class="text-sm text-gray-500 dark:text-gray-400 font-medium uppercase tracking-wider">Items</p>
+<div class="text-3xl font-bold mt-1" id="itemCountBig">0</div>
+</div>
+<div class="card p-5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+<p class="text-sm text-gray-500 dark:text-gray-400 font-medium uppercase tracking-wider">Discount</p>
+<div class="text-3xl font-bold mt-1 text-amber-600 dark:text-amber-400" id="discBig">₹0.00</div>
+</div>
+</div>
+
+<!-- Product search & categories -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+<div class="lg:col-span-4">
+<div class="card p-5 rounded-xl">
+<h3 class="font-semibold mb-3 flex items-center gap-2">
+<svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+Search Product
+</h3>
+<input type="text" id="searchInput" placeholder="Search by name or barcode…" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none transition" oninput="renderProducts()">
+<div id="manualBarcodeBox" class="hidden mt-3">
+<input type="text" id="manualBarcode" placeholder="Type barcode and press Enter" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none" onkeydown="if(event.key==='Enter')addManualBarcode()">
+</div>
+</div>
+</div>
+
+<div class="lg:col-span-4">
+<div class="card p-5 rounded-xl">
+<h3 class="font-semibold mb-3 flex items-center gap-2">
+<svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 4H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-7 0a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+Categories
+</h3>
+<div class="flex flex-wrap gap-2" id="categoryChips">
+<button class="chip px-3 py-1.5 rounded-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-sm font-medium active" onclick="filterCategory('All')">All</button>
+<button class="chip px-3 py-1.5 rounded-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-sm font-medium" onclick="filterCategory('Grains')">Grains</button>
+<button class="chip px-3 py-1.5 rounded-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-sm font-medium" onclick="filterCategory('Vegetables')">Vegetables</button>
+<button class="chip px-3 py-1.5 rounded-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-sm font-medium" onclick="filterCategory('Fruits')">Fruits</button>
+<button class="chip px-3 py-1.5 rounded-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-sm font-medium" onclick="filterCategory('Spices')">Spices</button>
+<button class="chip px-3 py-1.5 rounded-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-sm font-medium" onclick="filterCategory('Dairy')">Dairy</button>
+<button class="chip px-3 py-1.5 rounded-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-sm font-medium" onclick="filterCategory('Others')">Others</button>
+</div>
+</div>
+</div>
+
+<div class="lg:col-span-4">
+<div class="card p-5 rounded-xl">
+<h3 class="font-semibold mb-3 flex items-center gap-2">
+<svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+Frequent Products
+</h3>
+<div class="grid grid-cols-2 gap-3" id="frequentGrid">
+<!-- populated -->
+</div>
+<div id="frequentEmpty" class="text-center py-8 hidden">
+<svg class="w-12 h-12 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+<p class="text-gray-500 dark:text-gray-400 text-sm">Add products to see them here</p>
+</div>
+</div>
+</div>
+
+</div>
+
+<!-- Product grid -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" id="productGrid">
+<!-- products injected -->
+</div>
+
+</section>
+
+<!-- Cart (sticky bottom on mobile) -->
+<div id="cartPanel" class="fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 slide-up transform translate-y-full transition-transform duration-300" style="display:none;">
+<div class="p-4 sm:p-5">
+<div class="flex items-center justify-between mb-3">
+<h3 class="font-bold text-lg">Shopping Cart</h3>
+<button class="text-sm text-red-600 dark:text-red-400 font-medium hover:underline" onclick="clearCart()">Clear Cart</button>
+</div>
+<div id="cartList" class="max-h-60 overflow-y-auto pr-2 mb-3 space-y-2">
+<!-- cart items -->
+</div>
+<div class="space-y-3">
+<div class="flex justify-between">
+<span class="text-gray-600 dark:text-gray-300">Subtotal</span>
+<span class="font-semibold" id="cartSubtotal">₹0.00</span>
+</div>
+<div class="flex justify-between">
+<span class="text-gray-600 dark:text-gray-300">Discount</span>
+<span class="font-semibold text-amber-600 dark:text-amber-400" id="cartDiscount">₹0.00</span>
+</div>
+<div class="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-700">
+<span class="text-lg font-bold text-gray-900 dark:text-gray-100">Total</span>
+<span class="text-2xl font-bold text-emerald-600 dark:text-emerald-400" id="cartGrandTotal">₹0.00</span>
+</div>
+<div class="grid grid-cols-2 gap-2 pt-2">
+<button class="btn-touch w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-lg shadow-lg" onclick="openCheckout()">Checkout →</button>
+<button class="btn-touch w-full py-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 font-bold text-lg" onclick="holdBill()">⏸ Hold</button>
+</div>
+</div>
+</div>
+</div>
+
+<!-- Product registration modal -->
+<div id="regModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+<div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeModal('regModal')"></div>
+<div class="relative bg-white dark:bg-gray-800 rounded-2xl p-6 max-w-md w-full shadow-2xl z-10 slide-up">
+<h3 class="text-xl font-bold mb-4">Register New Product</h3>
+<form onsubmit="return saveQuickProduct(event)">
+<input type="hidden" id="regBarcode">
+<div class="space-y-3">
+<label class="text-sm font-medium text-gray-600 dark:text-gray-300">Product Name</label>
+<input type="text" id="regName" required class="w-full px-4 py-2.5 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500">
+<label class="text-sm font-medium text-gray-600 dark:text-gray-300">Selling Price ₹</label>
+<input type="number" id="regSell" step="0.01" min="0" required class="w-full px-4 py-2.5 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500">
+<label class="text-sm font-medium text-gray-600 dark:text-gray-300">Category</label>
+<select id="regCat" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500">
+<option>Grains</option><option>Vegetables</option><option>Fruits</option><option>Spices</option><option>Dairy</option><option>Others</option>
+</select>
+<label class="text-sm font-medium text-gray-600 dark:text-gray-300">Stock</label>
+<input type="number" id="regStock" min="0" value="100" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500">
+</div>
+<div class="mt-6 flex gap-2">
+<button type="button" class="flex-1 py-2.5 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-medium" onclick="closeModal('regModal')">Cancel</button>
+<button type="submit" class="flex-1 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Save & Add</button>
+</div>
+</form>
+</div>
+</div>
+
+<!-- Scanner modal -->
+<div id="scanModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+<div class="absolute inset-0 bg-black/80 backdrop-blur" onclick="closeScan()"></div>
+<div class="relative bg-white dark:bg-gray-900 rounded-2xl p-6 max-w-md w-full shadow-2xl z-10 slide-up">
+<h3 class="text-xl font-bold mb-4 flex items-center gap-2">
+<svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+Scan Barcode
+</h3>
+<div class="scanner-overlay aspect-video bg-black rounded-xl mb-4 relative overflow-hidden">
+<video id="scannerVideo" class="w-full h-full object-cover" playsinline></video>
+<div class="scanner-frame"></div>
+<div class="absolute bottom-0 left-0 w-full bg-gradient-to-t from-black/80 to-transparent p-4 text-white text-center text-sm">
+<span id="scanStatus">Point camera at barcode</span>
+</div>
+</div>
+<div class="flex gap-2">
+<button class="flex-1 py-3 rounded-xl bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 font-medium" onclick="closeScan()">Close</button>
+<button class="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-medium" onclick="toggleScanner()">Pause</button>
+</div>
+<p class="text-xs text-gray-500 dark:text-gray-400 mt-2 text-center">Supports EAN-13, EAN-8, UPC, Code 128</p>
+</div>
+</div>
+
+<!-- Checkout modal -->
+<div id="checkoutModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+<div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeModal('checkoutModal')"></div>
+<div class="relative bg-white dark:bg-gray-800 rounded-2xl p-6 max-w-md w-full shadow-2xl z-10 slide-up">
+<h3 class="text-xl font-bold mb-4">Payment</h3>
+<div id="checkoutBody"></div>
+<div class="mt-6 flex gap-2">
+<button class="flex-1 py-3 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-medium" onclick="closeModal('checkoutModal')">Cancel</button>
+<button class="flex-1 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold" id="confirmPayBtn">Complete Sale</button>
+</div>
+</div>
+</div>
+
+<!-- Receipt modal -->
+<div id="receiptModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+<div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeModal('receiptModal')"></div>
+<div class="relative bg-white dark:bg-gray-900 rounded-2xl p-6 max-w-md w-full shadow-2xl z-10 slide-up">
+<h3 class="text-xl font-bold mb-4">Receipt</h3>
+<div class="receipt-paper max-h-[60vh] overflow-y-auto" id="receiptContent"></div>
+<div class="mt-4 grid grid-cols-2 gap-2">
+<button class="btn-touch py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold" onclick="printReceipt()">Print / PDF</button>
+<button class="btn-touch py-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 font-bold" onclick="shareWhatsApp()">WhatsApp</button>
+<button class="btn-touch py-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 font-bold col-span-2" onclick="newBill()">New Bill</button>
+</div>
+</div>
+</div>
+
+</main>
+
+<!-- Bottom navigation -->
+<nav class="bottom-nav fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 p-1">
+<button class="flex-1 flex flex-col items-center justify-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium text-sm" onclick="showSection('billing')">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8-0v4M5 9h14l1 12H4L5 9z"/></svg>
+<span>Billing</span>
+</button>
+<button class="flex-1 flex flex-col items-center justify-center gap-1 text-gray-500 dark:text-gray-400 font-medium text-sm" onclick="showSection('products')">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+<span>Products</span>
+</button>
+<button class="flex-1 flex flex-col items-center justify-center gap-1 text-gray-500 dark:text-gray-400 font-medium text-sm" onclick="showSection('sales')">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+<span>Sales</span>
+</button>
+<button class="flex-1 flex flex-col items-center justify-center gap-1 text-gray-500 dark:text-gray-400 font-medium text-sm" onclick="showSection('udhaar')">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+<span>Udhaar</span>
+</button>
+<button class="flex-1 flex flex-col items-center justify-center gap-1 text-gray-500 dark:text-gray-400 font-medium text-sm" onclick="showSection('settings')">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+<span>Settings</span>
+</button>
+</nav>
+
+<!-- ============ APP LOGIC ============ -->
+<script>
+/* ---------- State ---------- */
+const DB_NAME = 'KiranaPOS';
+let db = null;
+let state = {
+  products: [],
+  customers: [],
+  bills: [],
+  held: [],
+  settings: {
+    shop: 'Kirana Shop',
+    address: '',
+    mobile: '',
+    upi: '',
+    footer: 'Thank you for shopping with us!',
+    currency: '₹',
+    gst: 0,
+    low: 5,
+    cooldown: 1,
+    color: 'emerald',
+    dark: true,
+    beep: true,
+    lang: 'en'
+  },
+  lastBackup: ''
+};
+let cart = [];
+let cartDisc = { pct: 0, flat: 0 };
+let selected = null;
+let lastCode = '';
+let lastScan = 0;
+let scanStream = null;
+let scanTimer = null;
+let scannerPaused = false;
+let zxingReader = null;
+
+/* ---------- IndexedDB ---------- */
+const req = indexedDB.open(DB_NAME, 1);
+req.onupgradeneeded = (e) => {
+  const d = e.target.result;
+  if (!d.objectStoreNames.contains('products')) {
+    const ps = d.createObjectStore('products', { keyPath: 'barcode' });
+    ps.createIndex('name', 'name', { unique: false });
+    ps.createIndex('category', 'category', { unique: false });
+  }
+  if (!d.objectStoreNames.contains('customers')) d.createObjectStore('customers', { keyPath: 'mobile' });
+  if (!d.objectStoreNames.contains('bills')) d.createObjectStore('bills', { keyPath: 'billNumber' });
+  if (!d.objectStoreNames.contains('settings')) d.createObjectStore('settings');
+};
+req.onsuccess = (e) => {
+  db = e.target.result;
+  initApp();
+};
+req.onerror = () => console.error('IndexedDB error');
+
+/* ---------- Init ---------- */
+function initApp() {
+  loadSettings();
+  loadProducts();
+  loadCustomers();
+  loadBills();
+  applyTheme();
+  applyLang();
+  renderAll();
+}
+
+/* ---------- Theme & Lang ---------- */
+function applyTheme() {
+  const s = state.settings;
+  document.documentElement.setAttribute('data-theme', s.color || 'emerald');
+  document.documentElement.classList.toggle('dark', s.dark !== false);
+  const root = document.documentElement;
+  root.style.setProperty('--p-500', themeColor(s.color, 500));
+  root.style.setProperty('--p-600', themeColor(s.color, 600));
+  root.style.setProperty('--p-700', themeColor(s.color, 700));
+  root.style.setProperty('--p-400', themeColor(s.color, 400));
+  root.style.setProperty('--p-900', themeColor(s.color, 900));
+}
+function themeColor(name, shade) {
+  const map = {
+    emerald: {50:'#f0fdf4',100:'#dcfce7',400:'#34d399',500:'#10b981',600:'#059669',700:'#047857',900:'#064e3b'},
+    indigo: {50:'#eef2ff',100:'#e0e7ff',400:'#818cf8',500:'#6366f1',600:'#4f46e5',700:'#4338ca',900:'#312e81'},
+    rose: {50:'#fff1f2',100:'#ffe4e6',400:'#fb7185',500:'#f43f5e',600:'#e11d48',700:'#be123c',900:'#881337'},
+    amber: {50:'#fffbeb',100:'#fef3c7',400:'#fbbf24',500:'#f59e0b',600:'#d97706',700:'#b45309',900:'#78350f'},
+    slate: {50:'#f8fafc',100:'#f1f5f9',400:'#94a3b8',500:'#64748b',600:'#475569',700:'#334155',900:'#0f172a'}
+  };
+  return map[name]?.[shade] || map.emerald[shade];
+}
+function applyLang() {
+  const l = state.settings.lang || 'en';
+  const texts = {
+    en: { billing:'Billing', products:'Products', sales:'Sales', udhaar:'Udhaar', settings:'Settings', tagline:'Scan or search products to add to bill' },
+    te: { billing:'బిల్లింగ్', products:'ఉత్పత్తులు', sales:'అమ్మకాలు', udhaar:'ఉధార్', settings:'సెట్టింగులు', tagline:'బిల్లు కోసం ఉత్పత్తులను స్కాన్ చేయండి లేదా వెతకండి' },
+    hi: { billing:'बिलिंग', products:'उत्पाद', sales:'बिक्री', udhaar:'उधार', settings:'सेटिंग्स', tagline:'बिल के लिए उत्पाद स्कैन या खोजें' }
+  };
+  const t = texts[l] || texts.en;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    el.textContent = t[k] !== undefined ? t[k] : el.getAttribute('data-i18n-default') || el.textContent;
+  });
+}
+
+/* ---------- Storage ---------- */
+function save() {
+  try { localStorage.setItem('kiranaPos', JSON.stringify(state)); } catch(e) {}
+  if (db) {
+    const tx = db.transaction(['products','customers','bills','settings'], 'readwrite');
+    tx.objectStore('products').clear();
+    state.products.forEach(p => tx.objectStore('products').add(p));
+    tx.objectStore('customers').clear();
+    state.customers.forEach(c => tx.objectStore('customers').add(c));
+    tx.objectStore('bills').clear();
+    state.bills.forEach(b => tx.objectStore('bills').add(b));
+    tx.objectStore('settings').clear();
+    tx.objectStore('settings').add(state.settings, 'main');
+  }
+  renderAll();
+}
+function loadSettings() {
+  try { const s = JSON.parse(localStorage.getItem('kiranaPos')); if (s && s.settings) state.settings = s.settings; } catch(e) {}
+  if (db) {
+    const tx = db.transaction('settings', 'readonly');
+    const r = tx.objectStore('settings').get('main');
+    r.onsuccess = () => { if (r.result) state.settings = r.result; applyTheme(); applyLang(); };
+  }
+}
+
+/* ---------- Products ---------- */
+function loadProducts() {
+  state.products = [
+    {barcode:'8901111111111',name:'Sona Masoori Rice',category:'Grains',sellingPrice:60,purchasePrice:50,stock:100},
+    {barcode:'8902222222222',name:'Sugar',category:'Grains',sellingPrice:45,purchasePrice:38,stock:80},
+    {barcode:'8903333333333',name:'Toor Dal',category:'Grains',sellingPrice:140,purchasePrice:120,stock:40},
+    {barcode:'8904444444444',name:'Urad Dal',category:'Grains',sellingPrice:115,purchasePrice:95,stock:30},
+    {barcode:'8905555555555',name:'Moong Dal',category:'Grains',sellingPrice:130,purchasePrice:110,stock:25},
+    {barcode:'8906666666666',name:'Wheat Flour (Atta)',category:'Grains',sellingPrice:42,purchasePrice:35,stock:90},
+    {barcode:'8907777777777',name:'Sunflower Oil (1L)',category:'Others',sellingPrice:165,purchasePrice:145,stock:20},
+    {barcode:'8908888888888',name:'Tomato',category:'Vegetables',sellingPrice:40,purchasePrice:30,stock:15},
+    {barcode:'8909999999999',name:'Onion',category:'Vegetables',sellingPrice:35,purchasePrice:25,stock:50},
+    {barcode:'8910000000000',name:'Almonds',category:'Others',sellingPrice:750,purchasePrice:650,stock:5}
+  ];
+  if (db) {
+    const tx = db.transaction('products','readonly');
+    const all = tx.objectStore('products').getAll();
+    all.onsuccess = () => { if (all.result && all.result.length) state.products = all.result; renderProducts(); };
+  } else renderProducts();
+}
+function renderProducts() {
+  const grid = document.getElementById('productGrid');
+  const q = (document.getElementById('searchInput').value || '').toLowerCase();
+  const cat = document.getElementById('categorySel')?.value || 'All';
+  const filtered = state.products.filter(p =>
+    (cat === 'All' || p.category === cat) &&
+    (p.name.toLowerCase().includes(q) || String(p.barcode).includes(q))
+  );
+  grid.innerHTML = filtered.map(p => {
+    const low = p.stock <= (Number(state.settings.low) || 5);
+    return `
+    <div class="card p-4 rounded-xl text-left group cursor-pointer" onclick="tapProduct('${escapeHtml(p.barcode)}')">
+      <div class="flex justify-between items-start mb-2">
+        <h4 class="font-bold text-gray-900 dark:text-gray-100 group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition">${escapeHtml(p.name)}</h4>
+        ${low ? '<span class="text-xs bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 px-2 py-1 rounded">Low Stock</span>' : ''}
+      </div>
+      <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">${escapeHtml(p.category)}</p>
+      <div class="flex items-baseline gap-2">
+        <span class="text-lg font-bold text-emerald-600 dark:text-emerald-400">${money(p.sellingPrice)}</span>
+        <span class="text-sm text-gray-500 dark:text-gray-400">/ kg</span>
+      </div>
+      <div class="mt-2 text-xs text-gray-400 dark:text-gray-500">Stock: ${p.stock} ${low ? '⚠' : ''}</div>
+    </div>`;
+  }).join('');
+}
+function tapProduct(barcode) {
+  const p = state.products.find(x => x.barcode === barcode);
+  if (!p) return;
+  selected = p;
+  addToCart(p, 1);
+  toast(`Added ${escapeHtml(p.name)}`);
+}
+function findByBarcode(code) { return state.products.find(x => String(x.barcode) === String(code)); }
+function handleScanResult(code) {
+  const now = Date.now();
+  const cd = (Number(state.settings.cooldown) || 0) * 1000;
+  if (code === lastCode && now - lastScan < cd) return;
+  lastCode = code; lastScan = now;
+  if (state.settings.beep) beep();
+  const p = findByBarcode(code);
+  if (p) { selected = p; addToCart(p, 1); toast(`Added ${escapeHtml(p.name)}`); }
+  else {
+    document.getElementById('regBarcode').value = code;
+    document.getElementById('regName').value = '';
+    document.getElementById('regSell').value = '';
+    closeModal('scanModal');
+    openModal('regModal');
+  }
+}
+
+/* ---------- Barcode scanning ---------- */
+async function scanBarcode() {
+  // Try native BarcodeDetector first (Chrome/Android)
+  if (typeof BarcodeDetector !== 'undefined') {
+    try {
+      const detector = new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']});
+      const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+      scanStream = stream;
+      const video = document.getElementById('scannerVideo');
+      video.srcObject = stream;
+      openModal('scanModal');
+      scannerPaused = false;
+      scanTimer = setInterval(async () => {
+        if (scannerPaused) return;
+        try {
+          const results = await detector.detect(video);
+          if (results && results.length) {
+            closeScan();
+            handleScanResult(results[0].rawValue);
+          }
+        } catch(e) {}
+      }, 300);
+      return;
+    } catch (e) {
+      // fall through to ZXing
+    }
+  }
+  // ZXing fallback (works on iOS Safari, Firefox, etc.)
+  openModal('scanModal');
+  document.getElementById('scanStatus').textContent = 'Loading scanner…';
+  try {
+    if (!zxingReader) zxingReader = new ZXing.BrowserMultiFormatReader();
+    const video = document.getElementById('scannerVideo');
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    scanStream = stream;
+    video.srcObject = stream;
+    video.play();
+    zxingReader.decodeFromVideoElement(undefined, video, (result, err) => {
+      if (result) {
+        closeScan();
+        handleScanResult(result.getText());
+      } else if (err && !(err instanceof ZXing.NotFoundException)) {
+        console.error(err);
+      }
+    });
+  } catch (e) {
+    document.getElementById('scanStatus').textContent = 'Camera unavailable. Use manual entry.';
+  }
+}
+function toggleScanner() { scannerPaused = !scannerPaused; document.getElementById('scanStatus').textContent = scannerPaused ? 'Paused' : 'Scanning…'; }
+function closeScan() { closeModal('scanModal'); if (scanTimer) clearInterval(scanTimer); if (zxingReader) { try { zxingReader.reset(); } catch(e) {} } if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; } const v = document.getElementById('scannerVideo'); if (v) v.srcObject = null; }
+function openManualBarcode() { document.getElementById('manualBarcodeBox').classList.remove('hidden'); document.getElementById('manualBarcode').focus(); }
+function addManualBarcode() { const c = document.getElementById('manualBarcode').value.trim(); if (c) handleScanResult(c); document.getElementById('manualBarcode').value = ''; }
+
+/* ---------- Cart ---------- */
+function addToCart(p, qty) {
+  const ex = cart.find(i => i.barcode === p.barcode);
+  if (ex) ex.qty = +(ex.qty + qty).toFixed(3);
+  else cart.push({ barcode: p.barcode, name: p.name, price: Number(p.sellingPrice), qty: qty });
+  renderCart();
+}
+function addWeight(q) { if (!selected) { toast('Tap a product first'); return; } addToCart(selected, q); }
+function addCustom() { const q = parseFloat(document.getElementById('customQty').value) || 0; if (!selected || !q) return; addToCart(selected, q); document.getElementById('customQty').value = ''; }
+function changeQty(i, d) { const step = cart[i].qty < 1 ? 0.05 : 1; if (d < 0 && cart[i].qty <= step) cart.splice(i,1); else { cart[i].qty = +(cart[i].qty + d*step).toFixed(3); if (cart[i].qty <= 0) cart.splice(i,1); } renderCart(); }
+function removeItem(i) { cart.splice(i,1); renderCart(); }
+function clearCart() { cart = []; document.getElementById('discPct').value = ''; document.getElementById('discFlat').value = ''; renderCart(); toast('Cart cleared'); }
+function setDisc(type, val) { if (type === 'pct') { document.getElementById('discPct').value = val; document.getElementById('discFlat').value = ''; } else { document.getElementById('discFlat').value = val; document.getElementById('discPct').value = ''; } renderCart(); }
+function subtotal() { return cart.reduce((s,i) => s + i.price*i.qty, 0); }
+function discountAmt() { const s = subtotal(); return Math.min(s, ((Number(document.getElementById('discPct').value)||0)/100)*s + (Number(document.getElementById('discFlat').value)||0)); }
+function grandTotal() { return Math.max(0, subtotal() - discountAmt()); }
+function renderCart() {
+  const list = document.getElementById('cartList');
+  const totalEl = document.getElementById('cartTotalBig');
+  const subEl = document.getElementById('cartSubtotal');
+  const discEl = document.getElementById('cartDiscount');
+  const grandEl = document.getElementById('cartGrandTotal');
+  const panel = document.getElementById('cartPanel');
+  const countEl = document.getElementById('itemCountBig');
+  const discBig = document.getElementById('discBig');
+  if (!cart.length) {
+    list.innerHTML = '<div class="text-center py-8 text-gray-500 dark:text-gray-400">Cart is empty</div>';
+    panel.style.display = 'none';
+  } else {
+    list.innerHTML = cart.map((it,i) => `
+      <div class="card p-3 rounded-lg flex justify-between items-center">
+        <div class="flex-1">
+          <div class="font-semibold text-gray-900 dark:text-gray-100">${escapeHtml(it.name)}</div>
+          <div class="text-sm text-gray-500 dark:text-gray-400">${money(it.price)} × ${it.qty}</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button class="w-8 h-8 rounded bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-center leading-8" onclick="changeQty(${i},-1)">−</button>
+          <span class="w-8 text-center font-semibold">${it.qty}</span>
+          <button class="w-8 h-8 rounded bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-center leading-8" onclick="changeQty(${i},1)">+</button>
+          <button class="text-red-500 hover:text-red-700" onclick="removeItem(${i})">✕</button>
+        </div>
+        <div class="font-bold">${money(it.price*it.qty)}</div>
+      </div>
+    `).join('');
+    panel.style.display = 'block';
+  }
+  totalEl.textContent = money(grandTotal());
+  subEl.textContent = money(subtotal());
+  discEl.textContent = money(discountAmt());
+  grandEl.textContent = money(grandTotal());
+  countEl.textContent = cart.length;
+  discBig.textContent = money(discountAmt());
+}
+
+/* ---------- Checkout ---------- */
+function openCheckout() {
+  if (!cart.length) { toast('Cart empty'); return; }
+  const total = grandTotal();
+  const custHtml = state.customers.length ?
+    `<label class="text-sm font-medium mb-1 block">Customer (for Udhaar credit)</label>
+     <select id="payCustomer" class="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 mb-3">
+      <option value="">Walk-in customer</option>
+      ${state.customers.map(c => `<option value="${escapeHtml(c.mobile)}">${escapeHtml(c.name)} (${escapeHtml(c.mobile)}) due ${money(c.credit||0)}</option>`).join('')}
+     </select>` : '';
+  document.getElementById('checkoutBody').innerHTML = `
+    <div class="text-center mb-4">
+      <div class="text-2xl font-bold text-gray-900 dark:text-gray-100">Total Payable</div>
+      <div class="text-3xl font-bold text-emerald-600 dark:text-emerald-400">${money(total)}</div>
+    </div>
+    ${custHtml}
+    <div class="grid grid-cols-2 gap-2 mb-3">
+      <button class="btn-touch py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold" onclick="payMethod('cash')">💵 Cash</button>
+      <button class="btn-touch py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold" onclick="payMethod('upi')">📱 UPI</button>
+      <button class="btn-touch py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold" onclick="payMethod('card')">💳 Card</button>
+      <button class="btn-touch py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold" onclick="payMethod('split')">✂️ Split</button>
+    </div>
+    <button class="btn-touch w-full py-3 rounded-xl bg-gray-600 hover:bg-gray-700 text-white font-bold" onclick="payMethod('credit')">📒 Credit / Udhaar</button>
+    <div id="payDetail" class="mt-4"></div>
+  `;
+  openModal('checkoutModal');
+}
+function payMethod(m) {
+  const detail = document.getElementById('payDetail');
+  const total = grandTotal();
+  if (m === 'cash') {
+    detail.innerHTML = `
+      <label class="text-sm font-medium mb-1 block">Amount Received ₹</label>
+      <input type="number" id="cashIn" value="${total.toFixed(2)}" class="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 mb-2" oninput="calcChange(${total})">
+      <div class="flex gap-2">${[10,20,50,100,200,500].map(v => `<button class="flex-1 py-2 rounded-lg border border-gray-200 dark:border-gray-600 text-sm font-medium" onclick="setCash(${v})">₹${v}</button>`).join('')}</div>
+      <div class="text-lg font-bold mt-2" id="changeOut">Change: ₹0.00</div>
+      <button class="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold mt-3" onclick="confirmCash(${total})">Confirm Cash Payment</button>
+    `;
+  } else if (m === 'upi') {
+    const upi = state.settings.upi || '';
+    const shop = state.settings.shop || 'Kirana Shop';
+    const ref = 'BILL' + Date.now().toString().slice(-8);
+    const uri = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(shop)}&am=${total.toFixed(2)}&cu=INR&tr=${ref}&tn=${encodeURIComponent('Bill '+ref)}`;
+    detail.innerHTML = `
+      <p class="text-sm text-gray-600 dark:text-gray-300 mb-2">Scan QR with GPay / PhonePe / Paytm</p>
+      ${upi ? `<img src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(uri)}" class="w-48 h-48 mx-auto mb-3 bg-white p-2 rounded-lg" alt="UPI QR">` : '<p class="text-red-500">Set UPI ID in Settings</p>'}
+      <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Note: Confirm only after payment success on your app.</p>
+      <button class="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold" onclick="confirmUPI()">✔ Confirm Payment Received</button>
+    `;
+  } else if (m === 'card') {
+    detail.innerHTML = `<p class="text-sm text-gray-600 dark:text-gray-300">Collect on card machine, then confirm.</p><button class="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold" onclick="confirmCard()">✔ Confirm Card Payment</button>`;
+  } else if (m === 'split') {
+    detail.innerHTML = `<label class="text-sm font-medium mb-1 block">Cash ₹</label><input type="number" id="splitCash" value="0" class="w-full px-4 py-2 rounded-lg border mb-2"><label class="text-sm font-medium mb-1 block">UPI/Card ₹</label><input type="number" id="splitOther" value="${total.toFixed(2)}" class="w-full px-4 py-2 rounded-lg border mb-2"><button class="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold" onclick="confirmSplit()">Confirm Split</button>`;
+  } else if (m === 'credit') {
+    const cSel = document.getElementById('payCustomer');
+    const cust = cSel ? state.customers.find(c => c.mobile === cSel.value) : null;
+    if (!cust) { toast('Select a customer'); return; }
+    finalizeBill('credit', { customer: cust.mobile, status: 'credit' });
+  }
+}
+function setCash(v) { document.getElementById('cashIn').value = v; calcChange(parseFloat(document.getElementById('cashIn').value || 0)); }
+function calcChange(total) { const r = parseFloat(document.getElementById('cashIn').value) || 0; document.getElementById('changeOut').textContent = 'Change: ' + money(r-total); }
+function confirmCash(total) { const r = parseFloat(document.getElementById('cashIn').value) || 0; if (r < total) { toast('Insufficient cash'); return; } finalizeBill('cash', { change: r-total, status: 'completed' }); }
+function confirmUPI() { finalizeBill('upi', { status: 'confirmed-manually' }); }
+function confirmCard() { finalizeBill('card', { status: 'confirmed-manually' }); }
+function confirmSplit() { const a = parseFloat(document.getElementById('splitCash').value)||0, b = parseFloat(document.getElementById('splitOther').value)||0; if (Math.abs(a+b-grandTotal())>0.01) { toast('Split total mismatch'); return; } finalizeBill('split', { status: 'completed' }); }
+function finalizeBill(method, extra) {
+  const total = grandTotal();
+  const bill = {
+    billNumber: 'BILL-' + Date.now().toString().slice(-6),
+    date: new Date().toISOString(),
+    items: JSON.parse(JSON.stringify(cart)),
+    subtotal: subtotal(),
+    discount: discountAmt(),
+    total: total,
+    paymentMethod: method,
+    paymentStatus: extra.status || 'completed',
+    change: extra.change || 0,
+    customer: extra.customer || ''
+  };
+  bill.items.forEach(it => { const p = findByBarcode(it.barcode); if (p) p.stock = Math.max(0, +(p.stock - it.qty).toFixed(3)); });
+  if (method === 'credit' && bill.customer) {
+    const c = state.customers.find(x => x.mobile === bill.customer);
+    if (c) { c.credit = +( (c.credit||0) + total).toFixed(2); c.transactions = c.transactions || []; c.transactions.push({date: bill.date, amount: total, type: 'credit', bill: bill.billNumber}); }
+  }
+  state.bills.push(bill);
+  save();
+  cart = []; document.getElementById('discPct').value=''; document.getElementById('discFlat').value=''; renderCart();
+  closeModal('checkoutModal');
+  showReceipt(bill);
+  toast('Sale completed');
+}
+
+/* ---------- Receipt ---------- */
+function receiptText(b) {
+  const s = state.settings;
+  let lines = [];
+  lines.push(s.shop || 'Kirana Shop');
+  if (s.address) lines.push(s.address);
+  if (s.mobile) lines.push('Mobile: ' + s.mobile);
+  lines.push('Bill No: ' + b.billNumber);
+  lines.push('Date: ' + new Date(b.date).toLocaleString());
+  lines.push('------------------------------');
+  b.items.forEach(it => lines.push(it.name + ' x ' + it.qty + ' = ' + money(it.price*it.qty)));
+  lines.push('------------------------------');
+  lines.push('Subtotal: ' + money(b.subtotal));
+  if (b.discount) lines.push('Discount: -' + money(b.discount));
+  if (s.gst) lines.push('GST ' + s.gst + '%: ' + money(b.subtotal * s.gst / 100));
+  lines.push('TOTAL: ' + money(b.total));
+  lines.push('Payment: ' + b.paymentMethod + ' (' + b.paymentStatus + ')');
+  if (b.change) lines.push('Change returned: ' + money(b.change));
+  lines.push(s.footer || 'Thank you!');
+  return lines.join('\n');
+}
+function showReceipt(b) {
+  document.getElementById('receiptContent').textContent = receiptText(b);
+  openModal('receiptModal');
+}
+function printReceipt() { window.print(); }
+function shareWhatsApp() {
+  const b = lastBillShown || state.bills[state.bills.length-1];
+  if (!b) return;
+  lastBillShown = b;
+  const url = 'https://wa.me/?text=' + encodeURIComponent(receiptText(b));
+  window.open(url, '_blank');
+}
+let lastBillShown = null;
+function copyReceipt() {
+  const b = lastBillShown || state.bills[state.bills.length-1];
+  if (!b) return;
+  navigator.clipboard.writeText(receiptText(b)).then(() => toast('Copied'));
+}
+
+/* ---------- Sections ---------- */
+function showSection(name) {
+  document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+  document.getElementById('sec-' + name).classList.remove('hidden');
+  if (name === 'sales') renderSales();
+  if (name === 'products') renderProductTable();
+  if (name === 'udhaar') renderCustomers();
+  if (name === 'settings') renderSettings();
+}
+function renderAll() { renderProducts(); renderCart(); renderSales(); renderProductTable(); renderCustomers(); renderSettings(); }
+
+/* ---------- Settings ---------- */
+function renderSettings() {
+  const s = state.settings;
+  document.getElementById('s_shop').value = s.shop || '';
+  document.getElementById('s_addr').value = s.address || '';
+  document.getElementById('s_mobile').value = s.mobile || '';
+  document.getElementById('s_upi').value = s.upi || '';
+  document.getElementById('s_footer').value = s.footer || '';
+  document.getElementById('s_currency').value = s.currency || '₹';
+  document.getElementById('s_gst').value = s.gst || 0;
+  document.getElementById('s_low').value = s.low || 5;
+  document.getElementById('s_cooldown').value = s.cooldown || 1;
+  document.getElementById('s_color').value = s.color || 'emerald';
+  document.getElementById('s_dark').checked = s.dark !== false;
+  document.getElementById('s_beep').checked = s.beep !== false;
+  document.getElementById('s_lang').value = s.lang || 'en';
+  document.getElementById('lastBackup').textContent = s.lastBackup || 'Never';
+}
+function saveSettings() {
+  const s = state.settings;
+  s.shop = document.getElementById('s_shop').value;
+  s.address = document.getElementById('s_addr').value;
+  s.mobile = document.getElementById('s_mobile').value;
+  s.upi = document.getElementById('s_upi').value.trim();
+  s.footer = document.getElementById('s_footer').value;
+  s.currency = document.getElementById('s_currency').value || '₹';
+  s.gst = parseFloat(document.getElementById('s_gst').value) || 0;
+  s.low = parseFloat(document.getElementById('s_low').value) || 5;
+  s.cooldown = parseFloat(document.getElementById('s_cooldown').value) || 0;
+  s.color = document.getElementById('s_color').value;
+  s.dark = document.getElementById('s_dark').checked;
+  s.beep = document.getElementById('s_beep').checked;
+  s.lang = document.getElementById('s_lang').value;
+  applyTheme();
+  applyLang();
+  save();
+  toast('Settings saved');
+}
+
+/* ---------- Products management ---------- */
+function renderProductTable() {
+  const t = document.getElementById('productTable');
+  t.innerHTML = state.products.map(p => {
+    const low = p.stock <= (Number(state.settings.low) || 5);
+    return `<tr class="border-b border-gray-200 dark:border-gray-700">
+      <td class="p-2 text-sm font-medium">${escapeHtml(p.barcode)}</td>
+      <td class="p-2 text-sm">${escapeHtml(p.name)}${low?' <span class="text-red-500">⚠</span>':''}</td>
+      <td class="p-2 text-sm">${escapeHtml(p.category)}</td>
+      <td class="p-2 text-sm">${money(p.sellingPrice)}</td>
+      <td class="p-2 text-sm">${money(p.purchasePrice||0)}</td>
+      <td class="p-2 text-sm">${p.stock}</td>
+      <td class="p-2 text-sm">
+        <button class="text-emerald-600 dark:text-emerald-400 hover:underline mr-2" onclick="editProduct('${escapeHtml(p.barcode)}')">Edit</button>
+        <button class="text-red-500 hover:underline" onclick="deleteProduct('${escapeHtml(p.barcode)}')">Del</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function addProduct(e) {
+  e.preventDefault();
+  const p = {
+    barcode: document.getElementById('p_barcode').value.trim(),
+    name: document.getElementById('p_name').value.trim(),
+    sellingPrice: parseFloat(document.getElementById('p_sell').value) || 0,
+    purchasePrice: parseFloat(document.getElementById('p_buy').value) || 0,
+    category: document.getElementById('p_cat').value || 'Others',
+    stock: parseFloat(document.getElementById('p_stock').value) || 0
+  };
+  if (!p.barcode || !p.name) { toast('Barcode and name required'); return false; }
+  if (findByBarcode(p.barcode)) { toast('Barcode exists'); return false; }
+  state.products.push(p);
+  save();
+  e.target.reset();
+  renderProductTable();
+  toast('Product added');
+  return false;
+}
+function editProduct(code) { const p = findByBarcode(code); if(!p) return; document.getElementById('p_barcode').value = p.barcode; document.getElementById('p_name').value = p.name; document.getElementById('p_sell').value = p.sellingPrice; document.getElementById('p_buy').value = p.purchasePrice||''; document.getElementById('p_cat').value = p.category; document.getElementById('p_stock').value = p.stock; showSection('products'); toast('Editing ' + p.name); }
+function deleteProduct(code) { if(!confirm('Delete?')) return; state.products = state.products.filter(p => p.barcode !== code); save(); renderProductTable(); toast('Deleted'); }
+
+/* ---------- Customers / Udhaar ---------- */
+function saveCustomer(e) {
+  e.preventDefault();
+  const c = { name: document.getElementById('c_name').value.trim(), mobile: document.getElementById('c_mobile').value.trim(), credit: parseFloat(document.getElementById('c_credit').value)||0, transactions: [] };
+  if (!c.name || !c.mobile) { toast('Name and mobile required'); return false; }
+  const ex = state.customers.find(x => x.mobile === c.mobile);
+  if (ex) { ex.name = c.name; ex.credit = +( (ex.credit||0) + c.credit).toFixed(2); if (c.credit) ex.transactions.push({date: new Date().toISOString(), amount: c.credit, type:'credit'}); }
+  else state.customers.push(c);
+  save();
+  e.target.reset();
+  renderCustomers();
+  toast('Customer saved');
+  return false;
+}
+function renderCustomers() {
+  const t = document.getElementById('customerList');
+  t.innerHTML = state.customers.map(c => `
+    <div class="card p-4 rounded-xl">
+      <div class="flex justify-between items-start">
+        <div>
+          <div class="font-bold text-gray-900 dark:text-gray-100">${escapeHtml(c.name)}</div>
+          <div class="text-sm text-gray-500 dark:text-gray-400">${escapeHtml(c.mobile)} • Due: ${money(c.credit||0)}</div>
+        </div>
+        <button class="text-emerald-600 dark:text-emerald-400 font-medium" onclick="repay('${escapeHtml(c.mobile)}')">Record Payment</button>
+      </div>
+      <div class="mt-2 flex gap-2">
+        <button class="px-3 py-1 rounded bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-sm font-medium" onclick="whatsappReminder('${escapeHtml(c.mobile)}','${escapeHtml(c.name)}')">WhatsApp Reminder</button>
+      </div>
+    </div>`).join('');
+}
+function repay(mobile) { const c = state.customers.find(x => x.mobile === mobile); if(!c) return; const amt = parseFloat(prompt('Repayment from '+c.name+' (due '+money(c.credit||0)+')')); if(!amt||amt<=0) return; c.credit = Math.max(0, +( (c.credit||0) - amt).toFixed(2)); c.transactions = c.transactions || []; c.transactions.push({date: new Date().toISOString(), amount: amt, type:'pay'}); save(); renderCustomers(); toast('Payment recorded'); }
+function whatsappReminder(mobile, name) { const url = 'https://wa.me/?text=' + encodeURIComponent('Namaste '+name+', your udhaar balance is '+money(state.customers.find(x=>x.mobile===mobile).credit||0)+'. Please pay. - '+state.settings.shop); window.open(url, '_blank'); }
+
+/* ---------- Sales ---------- */
+function renderSales() {
+  const bills = state.bills || [];
+  const today = new Date().toDateString();
+  const todaySum = bills.filter(b => new Date(b.date).toDateString() === today).reduce((s,b) => s+b.total, 0);
+  const total = bills.reduce((s,b) => s+b.total, 0);
+  const by = {}; bills.forEach(b => { by[b.paymentMethod] = (by[b.paymentMethod]||0) + b.total; });
+  const pending = state.customers.reduce((s,c) => s + (c.credit||0), 0);
+  document.getElementById('salesStats').innerHTML = `
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="card p-4 rounded-xl"><div class="text-sm text-gray-500 dark:text-gray-400">Today</div><div class="text-2xl font-bold">${money(todaySum)}</div></div>
+      <div class="card p-4 rounded-xl"><div class="text-sm text-gray-500 dark:text-gray-400">Total Bills</div><div class="text-2xl font-bold">${bills.length}</div></div>
+      <div class="card p-4 rounded-xl"><div class="text-sm text-gray-500 dark:text-gray-400">Avg Bill</div><div class="text-2xl font-bold">${money(bills.length ? total/bills.length : 0)}</div></div>
+      <div class="card p-4 rounded-xl"><div class="text-sm text-gray-500 dark:text-gray-400">Pending Udhaar</div><div class="text-2xl font-bold text-amber-600 dark:text-amber-400">${money(pending)}</div></div>
+    </div>
+  `;
+}
+/* ---------- Bill history ---------- */
+function loadBills() {
+  if (db) {
+    const tx = db.transaction('bills','readonly');
+    const all = tx.objectStore('bills').getAll();
+    all.onsuccess = () => { if (all.result) state.bills = all.result; };
+  }
+}
+
+/* ---------- Utilities ---------- */
+function money(n) { return (state.settings.currency || '₹') + Number(n||0).toFixed(2); }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])); }
+function beep() { try { const C = window.AudioContext || window.webkitAudioContext; if (C) { const ctx = new C(); const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination); g.gain.value = 0.08; o.start(); o.stop(ctx.currentTime+0.12); } } catch(e) {} if (navigator.vibrate) navigator.vibrate(80); }
+function toast(msg) { const el = document.createElement('div'); el.className = 'fixed bottom-24 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-4 py-2 rounded-lg shadow-xl z-50'; el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), 2500); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function newBill() { cart = []; renderCart(); closeModal('receiptModal'); closeModal('checkoutModal'); showSection('billing'); }
+function holdBill() { if(!cart.length) return; state.held.push({id:'H'+Date.now(), items: JSON.parse(JSON.stringify(cart))}); save(); clearCart(); toast('Bill held'); }
+
+// Save quick product from scanner modal
+function saveQuickProduct(e) {
+  e.preventDefault();
+  const code = document.getElementById('regBarcode').value.trim();
+  const name = document.getElementById('regName').value.trim();
+  const sell = parseFloat(document.getElementById('regSell').value);
+  if (!code || !name || isNaN(sell)) { toast('Fill all fields'); return false; }
+  const p = { barcode: code, name, category: document.getElementById('regCat').value || 'Others', sellingPrice: sell, purchasePrice: 0, stock: parseFloat(document.getElementById('regStock').value) || 100 };
+  state.products.push(p);
+  save();
+  closeModal('regModal');
+  selected = p;
+  addToCart(p, 1);
+  toast('Saved & added');
+  return false;
+}
+
+// Expose for inline handlers
+window.scanBarcode = scanBarcode;
+window.closeScan = closeScan;
+window.openManualBarcode = openManualBarcode;
+window.addManualBarcode = addManualBarcode;
+window.addWeight = addWeight;
+window.addCustom = addCustom;
+window.clearCart = clearCart;
+window.setDisc = setDisc;
+window.openCheckout = openCheckout;
+window.payMethod = payMethod;
+window.confirmCash = confirmCash;
+window.confirmUPI = confirmUPI;
+window.confirmCard = confirmCard;
+window.confirmSplit = confirmSplit;
+window.filterCategory = (c) => { document.getElementById('categorySel').value = c; renderProducts(); };
+window.showSection = showSection;
+window.printReceipt = printReceipt;
+window.shareWhatsApp = shareWhatsApp;
+window.copyReceipt = copyReceipt;
+window.newBill = newBill;
+window.holdBill = holdBill;
+window.addProduct = addProduct;
+window.editProduct = editProduct;
+window.deleteProduct = deleteProduct;
+window.saveCustomer = saveCustomer;
+window.repay = repay;
+window.whatsappReminder = whatsappReminder;
+window.saveSettings = saveSettings;
+window.saveQuickProduct = saveQuickProduct;
+window.renderProductTable = renderProductTable;
+window.renderCustomers = renderCustomers;
+window.renderSales = renderSales;
+
+</script>
+</body>
+</html>
